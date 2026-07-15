@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JOKER PUBLIC TOOL - MASTER ADMIN</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary-red: #FF0000; --dark-bg: #050505; --card-bg: #121212; --text-gold: #FFD700; --text-white: #FFFFFF; --border-red: #8B0000; --success-green: #00E676; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background-color: var(--dark-bg); color: var(--text-white); font-family: 'Roboto', sans-serif; }
+
+        /* Login Overlay */
+        #loginOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 1000; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+        .login-card { background: var(--card-bg); padding: 40px; border: 2px solid var(--primary-red); border-radius: 15px; text-align: center; width: 400px; box-shadow: 0 0 30px rgba(255,0,0,0.2); }
+
+        /* Main Dashboard (Hidden by default) */
+        #mainDashboard { display: none; padding-bottom: 50px; }
+
+        header { background: linear-gradient(135deg, #000000 0%, #1a0000 100%); padding: 30px; text-align: center; border-bottom: 3px solid var(--primary-red); }
+        h1 { font-family: 'Orbitron', sans-serif; color: var(--primary-red); font-size: 2.5rem; letter-spacing: 5px; }
+        .container { max-width: 1200px; margin: 30px auto; padding: 0 20px; }
+        .tabs { display: flex; justify-content: center; margin-bottom: 30px; gap: 10px; }
+        .tab-btn { background: var(--card-bg); border: 1px solid var(--border-red); color: var(--text-white); padding: 12px 30px; cursor: pointer; font-weight: bold; border-radius: 5px; font-family: 'Orbitron', sans-serif; }
+        .tab-btn.active { background: var(--primary-red); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .card { background: var(--card-bg); border: 1px solid var(--border-red); border-radius: 10px; padding: 25px; margin-bottom: 30px; }
+        .card-title { color: var(--text-gold); font-size: 1.2rem; margin-bottom: 20px; border-left: 4px solid var(--primary-red); padding-left: 15px; font-family: 'Orbitron', sans-serif; }
+        input, select, textarea { background: #1a1a1a; border: 1px solid #333; color: white; padding: 12px; border-radius: 5px; outline: none; margin-bottom: 10px; }
+        .btn-action { background: var(--primary-red); color: white; border: none; padding: 12px 25px; border-radius: 5px; cursor: pointer; font-weight: bold; text-transform: uppercase; width: 100%; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background: #1a1a1a; color: var(--text-gold); padding: 15px; text-align: left; border-bottom: 2px solid var(--border-red); }
+        td { padding: 15px; border-bottom: 1px solid #222; }
+        .status-badge { padding: 4px 10px; border-radius: 3px; font-size: 0.8rem; font-weight: bold; }
+        .status-active { background: rgba(0, 230, 118, 0.2); color: var(--success-green); }
+        .status-blocked { background: rgba(255, 0, 0, 0.2); color: var(--primary-red); }
+        .btn-small { padding: 5px 10px; border: none; border-radius: 3px; cursor: pointer; font-size: 0.75rem; font-weight: bold; color: white; margin-right: 5px; }
+        .btn-delete { background: #d32f2f; }
+        .btn-reset { background: #1976d2; }
+        .btn-block { background: #f57c00; }
+    </style>
+</head>
+<body>
+
+<!-- Login Section -->
+<div id="loginOverlay">
+    <div class="login-card">
+        <h2 style="font-family: 'Orbitron'; color: var(--primary-red); margin-bottom: 20px;">ADMIN LOGIN</h2>
+        <input type="password" id="adminAccessKey" placeholder="Enter Admin License Key" style="width: 100%; text-align: center;">
+        <button class="btn-action" onclick="validateAdmin()">UNLOCK PANEL</button>
+        <p id="loginStatus" style="color: red; margin-top: 15px; font-size: 0.8rem;"></p>
+    </div>
+</div>
+
+<!-- Dashboard Section -->
+<div id="mainDashboard">
+    <header>
+        <h1>🤡 JOKER MASTER PANEL</h1>
+        <p id="expiryInfo" style="color: #666; margin-top: 10px; font-size: 0.8rem;"></p>
+    </header>
+
+    <div class="container">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="openTab('keys')">LICENSE KEYS</button>
+            <button class="tab-btn" onclick="openTab('configs')">LUA & OBB</button>
+            <button class="tab-btn" onclick="openTab('notices')">ADMIN NOTICE</button>
+            <button class="tab-btn" id="btnAdminManage" style="display:none; border-color: gold;" onclick="openTab('adminMgmt')">MANAGE ADMINS</button>
+        </div>
+
+        <!-- TAB 1: KEYS -->
+        <div id="keys" class="tab-content active">
+            <div class="card">
+                <div class="card-title">GENERATE NEW LICENSE</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px;">
+                    <input type="text" id="keyPrefix" placeholder="Prefix" value="JOKER">
+                    <input type="text" id="customKey" placeholder="Custom Key">
+                    <input type="number" id="deviceLimit" placeholder="Limit" value="1">
+                    <select id="keyDuration">
+                        <option value="1">1 Day</option>
+                        <option value="7">7 Days</option>
+                        <option value="30">30 Days</option>
+                        <option value="999">Lifetime</option>
+                    </select>
+                </div>
+                <button class="btn-action" onclick="generateKey()">CREATE KEY</button>
+            </div>
+            <div class="card">
+                <div class="card-title">ACTIVE DATABASE <span id="keyCount" style="color: grey; font-size: 0.8rem;">(0)</span></div>
+                <table>
+                    <thead><tr><th>KEY</th><th>DEVICES</th><th>EXPIRES</th><th>STATUS</th><th>ACTIONS</th></tr></thead>
+                    <tbody id="keysList"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 2: CONFIGS -->
+        <div id="configs" class="tab-content">
+            <div class="card">
+                <div class="card-title">ADD NEW CONFIG</div>
+                <input type="text" id="cfgName" placeholder="Name" style="width:100%">
+                <input type="text" id="cfgFeatures" placeholder="Features" style="width:100%">
+                <input type="text" id="cfgUrl" placeholder="Direct Download Link" style="width:100%">
+                <select id="cfgType" style="width:100%"><option value="LUA">LUA PAKS</option><option value="OBB">CONTENT OBB</option></select>
+                <button class="btn-action" onclick="addConfig()">ADD CONFIG</button>
+            </div>
+            <div class="card"><table><thead><tr><th>NAME</th><th>TYPE</th><th>ACTION</th></tr></thead><tbody id="configList"></tbody></table></div>
+        </div>
+
+        <!-- TAB 3: NOTICES -->
+        <div id="notices" class="tab-content">
+            <div class="card">
+                <div class="card-title">PUBLISH NOTICE</div>
+                <input type="text" id="noticeTitle" placeholder="Title" style="width:100%">
+                <textarea id="noticeMessage" rows="4" placeholder="Message..." style="width:100%"></textarea>
+                <button class="btn-action" onclick="publishNotice()">PUBLISH</button>
+                <button class="btn-action" onclick="stopNotices()" style="background: #333; margin-top: 10px;">STOP ALL</button>
+            </div>
+        </div>
+
+        <!-- TAB 4: MANAGE ADMINS (Only for Master) -->
+        <div id="adminMgmt" class="tab-content">
+            <div class="card">
+                <div class="card-title">CREATE NEW ADMIN ACCESS (FOR MEMBERS)</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <input type="text" id="newAdminKey" placeholder="Admin License Key">
+                    <select id="adminDuration">
+                        <option value="1">1 Day</option>
+                        <option value="7">7 Days</option>
+                        <option value="30">30 Days</option>
+                        <option value="999">Lifetime</option>
+                    </select>
+                </div>
+                <button class="btn-action" onclick="createAdmin()" style="background: gold; color: black;">CREATE ADMIN ACCESS</button>
+            </div>
+            <div class="card">
+                <div class="card-title">ADMIN LIST</div>
+                <table><thead><tr><th>ADMIN KEY</th><th>EXPIRES</th><th>ACTION</th></tr></thead><tbody id="adminList"></tbody></table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SUPABASE_URL = "https://lqilqrytzaefxxbzdlqw.supabase.co";
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxaWxxcnl0emFlZnh4YnpkbHF3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxMzE3MTAsImV4cCI6MjA5OTcwNzcxMH0.sxmpaTDkqK5vyHYWfOfdzbc9sU8e52RWVCv-30-7Wuw";
+    const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentAdminKey = "";
+
+    async function validateAdmin() {
+        const key = document.getElementById('adminAccessKey').value.trim();
+        if(!key) return;
+
+        const { data, error } = await _supabase.from('admin_access').select('*').eq('admin_key', key).single();
+
+        if(data && data.is_active) {
+            if(data.expires_at && new Date(data.expires_at) < new Date()) {
+                document.getElementById('loginStatus').innerText = "ACCESS EXPIRED! ❌";
+                return;
+            }
+
+            currentAdminKey = key;
+            document.getElementById('loginOverlay').style.display = 'none';
+            document.getElementById('mainDashboard').style.display = 'block';
+            document.getElementById('expiryInfo').innerText = data.expires_at ? "ACCESS EXPIRES: " + new Date(data.expires_at).toLocaleDateString() : "MASTER ACCESS: LIFETIME ✅";
+
+            // If Master Owner, show Admin Management
+            if(key === 'JOKER-OWNER-MASTER') {
+                document.getElementById('btnAdminManage').style.display = 'block';
+                fetchAdminList();
+            }
+
+            fetchKeys();
+        } else {
+            document.getElementById('loginStatus').innerText = "INVALID KEY! ❌";
+        }
+    }
+
+    function openTab(tabName) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tabName).classList.add('active');
+        if(tabName === 'keys') fetchKeys();
+        if(tabName === 'configs') fetchConfigs();
+    }
+
+    // --- ADMIN MANAGEMENT (For Master Owner) ---
+    async function createAdmin() {
+        const key = document.getElementById('newAdminKey').value.trim();
+        const duration = parseInt(document.getElementById('adminDuration').value);
+        if(!key) return;
+
+        let expiry = null;
+        if(duration < 900) {
+            let d = new Date();
+            d.setDate(d.getDate() + duration);
+            expiry = d.toISOString();
+        }
+
+        const { error } = await _supabase.from('admin_access').insert([{ admin_key: key, expires_at: expiry }]);
+        if(!error) { alert("Admin Created!"); fetchAdminList(); }
+    }
+
+    async function fetchAdminList() {
+        const { data } = await _supabase.from('admin_access').select('*');
+        const list = document.getElementById('adminList');
+        list.innerHTML = "";
+        data.forEach(item => {
+            if(item.admin_key === 'JOKER-OWNER-MASTER') return;
+            list.innerHTML += `<tr><td>${item.admin_key}</td><td>${item.expires_at ? new Date(item.expires_at).toLocaleDateString() : 'LIFETIME'}</td><td><button onclick="deleteAdmin(${item.id})" class="btn-small btn-delete">DEL</button></td></tr>`;
+        });
+    }
+
+    async function deleteAdmin(id) { await _supabase.from('admin_access').delete().eq('id', id); fetchAdminList(); }
+
+    // --- REGULAR FUNCTIONS (KEYS, CONFIGS, NOTICES) ---
+    async function generateKey() {
+        const prefix = document.getElementById('keyPrefix').value.trim() || 'JOKER';
+        let finalKey = document.getElementById('customKey').value.trim() || (prefix + "-" + Math.random().toString(36).substring(2, 8).toUpperCase());
+        const limit = parseInt(document.getElementById('deviceLimit').value) || 1;
+        const duration = parseInt(document.getElementById('keyDuration').value);
+        let expiry = null; if(duration < 900) { let d = new Date(); d.setDate(d.getDate() + duration); expiry = d.toISOString(); }
+        await _supabase.from('keys').insert([{ key: finalKey, device_limit: limit, expires_at: expiry }]);
+        fetchKeys();
+    }
+
+    async function fetchKeys() {
+        const { data } = await _supabase.from('keys').select('*').order('created_at', { ascending: false });
+        const list = document.getElementById('keysList');
+        list.innerHTML = "";
+        data.forEach(item => {
+            list.innerHTML += `<tr><td>${item.key}</td><td>${item.device_ids?item.device_ids.split(',').length:0}/${item.device_limit}</td><td>${item.expires_at?new Date(item.expires_at).toLocaleDateString():'LIFETIME'}</td><td><span class="status-badge ${item.is_active?'status-active':'status-blocked'}">${item.is_active?'ACTIVE':'BLOCKED'}</span></td><td><button class="btn-small btn-delete" onclick="deleteKey(${item.id})">DEL</button></td></tr>`;
+        });
+    }
+
+    async function deleteKey(id) { await _supabase.from('keys').delete().eq('id', id); fetchKeys(); }
+
+    async function addConfig() {
+        const name = document.getElementById('cfgName').value;
+        const url = document.getElementById('cfgUrl').value;
+        const type = document.getElementById('cfgType').value;
+        const table = type === 'LUA' ? 'config' : 'obb_config';
+        await _supabase.from(table).insert([{ name, download_url: url, version: type }]);
+        fetchConfigs();
+    }
+
+    async function fetchConfigs() {
+        const lua = await _supabase.from('config').select('*');
+        const obb = await _supabase.from('obb_config').select('*');
+        const list = document.getElementById('configList');
+        list.innerHTML = "";
+        [...(lua.data||[]), ...(obb.data||[])].forEach(item => {
+            list.innerHTML += `<tr><td>${item.name}</td><td>${item.version}</td><td><button class="btn-small btn-delete" onclick="deleteConfig(${item.id},'${item.version}')">DEL</button></td></tr>`;
+        });
+    }
+
+    async function deleteConfig(id, type) {
+        const table = type === 'LUA' ? 'config' : 'obb_config';
+        await _supabase.from(table).delete().eq('id', id);
+        fetchConfigs();
+    }
+
+    async function publishNotice() {
+        const title = document.getElementById('noticeTitle').value;
+        const message = document.getElementById('noticeMessage').value;
+        await _supabase.from('admin_notices').update({ is_active: false }).eq('is_active', true);
+        await _supabase.from('admin_notices').insert([{ title, message, is_active: true }]);
+        alert("Notice Published!");
+    }
+
+    async function stopNotices() {
+        await _supabase.from('admin_notices').update({ is_active: false }).eq('is_active', true);
+        alert("Notices Stopped!");
+    }
+
+</script>
+</body>
+</html>
